@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JUN PUYUH - Manajemen Keuangan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 10px; }
+        .modal-active { overflow: hidden; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-20 text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-indigo-700 text-white p-6 shadow-lg sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">JUN PUYUH</h1>
+                <p class="text-indigo-100 text-sm">Data Sinkron dengan Google Sheets</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="fetchFromSheets()" class="bg-white/10 hover:bg-white/20 p-3 rounded-full transition-all" title="Ambil Data Terbaru">
+                    <i class="fas fa-sync-alt text-xl"></i>
+                </button>
+                <button onclick="openSettings()" class="bg-white/10 hover:bg-white/20 p-3 rounded-full transition-all" title="Pengaturan">
+                    <i class="fas fa-link text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4 space-y-6">
+        
+        <!-- Dashboard Saldo -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-500 text-sm font-medium">Total Saldo (Real-time)</p>
+                <h2 id="total-balance" class="text-2xl font-bold text-slate-800 italic">Memuat...</h2>
+            </div>
+            <div class="bg-emerald-50 p-5 rounded-2xl shadow-sm border border-emerald-100">
+                <p class="text-emerald-600 text-sm font-medium">Total Pemasukan</p>
+                <h2 id="total-income" class="text-2xl font-bold text-emerald-700">Rp 0</h2>
+            </div>
+            <div class="bg-rose-50 p-5 rounded-2xl shadow-sm border border-rose-100">
+                <p class="text-rose-600 text-sm font-medium">Total Pengeluaran</p>
+                <h2 id="total-expense" class="text-2xl font-bold text-rose-700">Rp 0</h2>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                <h3 class="text-lg font-semibold flex items-center gap-2">
+                    <i class="fas fa-plus-circle text-indigo-600"></i> Transaksi Baru
+                </h3>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Tanggal</label>
+                    <input type="date" id="input-date" class="w-full border-slate-200 rounded-xl border p-3 text-sm outline-none bg-slate-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Keterangan</label>
+                    <div class="flex">
+                        <input type="text" id="input-desc" placeholder="..." class="w-full border-slate-200 rounded-l-xl border p-3 text-sm outline-none bg-slate-50">
+                        <select onchange="quickFill('input', this.value)" class="bg-slate-200 border-y border-r border-slate-200 rounded-r-xl px-2 text-sm font-bold cursor-pointer outline-none">
+                            <option value="" disabled selected>Pilih</option>
+                            <option value="Telur Cup">Cup</option>
+                            <option value="Telur Limpeng">Limpeng</option>
+                            <option value="Pakan Puyuh">Pakan</option>
+                            <option value="Vitamin/Obat">Vitamin</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Qty</label>
+                    <input type="number" id="input-qty" placeholder="1" class="w-full border-slate-200 rounded-xl border p-3 text-sm outline-none bg-slate-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jenis</label>
+                    <select id="input-type" class="w-full border-slate-200 rounded-xl border p-3 text-sm font-bold outline-none bg-slate-50 text-indigo-700">
+                        <option value="income">MASUK (+)</option>
+                        <option value="expense">KELUAR (-)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Total (Rp)</label>
+                    <input type="number" id="input-amount" placeholder="0" class="w-full border-slate-200 rounded-xl border p-3 text-sm outline-none bg-slate-50 font-bold">
+                </div>
+            </div>
+            <button onclick="addTransaction()" class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg active:scale-[0.98]">
+                Simpan & Sinkronkan
+            </button>
+        </div>
+
+        <!-- Tabel Riwayat -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-lg font-bold">Riwayat Transaksi (Sinkron)</h3>
+                <button onclick="clearHistory()" class="text-rose-600 text-xs font-bold uppercase hover:underline">Reset Data HP</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-100 text-slate-500 text-[10px] uppercase tracking-[0.1em]">
+                        <tr>
+                            <th class="px-6 py-4">Tgl</th>
+                            <th class="px-6 py-4">Item</th>
+                            <th class="px-6 py-4 text-center">Qty</th>
+                            <th class="px-6 py-4">Tipe</th>
+                            <th class="px-6 py-4 text-right">Nominal</th>
+                            <th class="px-6 py-4 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transaction-list" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <div id="empty-state" class="p-16 text-center text-slate-400 hidden">
+                <p>Data kosong atau belum sinkron.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Edit -->
+    <div id="edit-modal" class="fixed inset-0 z-[70] hidden">
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeEditModal()"></div>
+            <div class="bg-white rounded-3xl shadow-2xl z-10 w-full max-w-lg p-8 transform transition-all">
+                <h3 class="text-2xl font-bold mb-6 text-slate-800">Edit Data</h3>
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Tanggal</label>
+                        <input type="date" id="edit-date" class="w-full border-slate-200 rounded-xl border p-3 text-sm bg-slate-50">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Keterangan</label>
+                        <input type="text" id="edit-desc" class="w-full border-slate-200 rounded-xl border p-3 text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jumlah (Qty)</label>
+                        <input type="number" id="edit-qty" class="w-full border-slate-200 rounded-xl border p-3 text-sm bg-slate-50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jenis</label>
+                        <select id="edit-type" class="w-full border-slate-200 rounded-xl border p-3 text-sm font-bold bg-slate-50">
+                            <option value="income">MASUK (+)</option>
+                            <option value="expense">KELUAR (-)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Total Nominal (Rp)</label>
+                        <input type="number" id="edit-amount" class="w-full border-slate-200 rounded-xl border p-3 text-sm font-bold bg-slate-50">
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-3">
+                    <button onclick="closeEditModal()" class="flex-1 px-4 py-3 border border-slate-200 rounded-2xl font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+                    <button onclick="saveEdit()" class="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-100">Update Data</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Settings -->
+    <div id="settings-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeSettings()"></div>
+            <div class="bg-white rounded-3xl shadow-2xl z-10 w-full max-w-md p-8 border border-slate-100">
+                <h3 class="text-2xl font-bold mb-4">Hubungkan Google Sheets</h3>
+                <p class="text-xs text-slate-500 mb-6 leading-relaxed">Masukkan URL Web App dari <strong>Google Apps Script</strong> Anda.</p>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Web App URL</label>
+                        <textarea id="sheet-url" rows="3" placeholder="https://script.google.com/macros/s/..." class="w-full border-slate-200 rounded-2xl border p-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-slate-50"></textarea>
+                    </div>
+                </div>
+                <div class="mt-8 flex gap-3">
+                    <button onclick="closeSettings()" class="flex-1 px-4 py-3 bg-slate-100 rounded-2xl font-bold">Batal</button>
+                    <button onclick="saveSettings()" class="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-2xl font-bold shadow-lg">Simpan & Tarik Data</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div id="notification" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-8 py-4 rounded-3xl shadow-2xl opacity-0 translate-y-10 transition-all duration-500 pointer-events-none z-[100]">
+        <span id="notif-text">Pesan</span>
+    </div>
+
+    <script>
+        let transactions = JSON.parse(localStorage.getItem('jun_puyuh_tx')) || [];
+        let scriptUrl = localStorage.getItem('jun_puyuh_url') || "";
+
+        function formatIDR(amount) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(amount);
+        }
+
+        function showNotification(msg) {
+            const notif = document.getElementById('notification');
+            document.getElementById('notif-text').textContent = msg;
+            notif.classList.remove('opacity-0', 'translate-y-10');
+            setTimeout(() => notif.classList.add('opacity-0', 'translate-y-10'), 3000);
+        }
+
+        function openSettings() { document.getElementById('settings-modal').classList.remove('hidden'); }
+        function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); }
+        
+        function saveSettings() {
+            scriptUrl = document.getElementById('sheet-url').value.trim();
+            localStorage.setItem('jun_puyuh_url', scriptUrl);
+            closeSettings();
+            fetchFromSheets();
+        }
+
+        function quickFill(prefix, value) { if (value) document.getElementById(`${prefix}-desc`).value = value; }
+
+        function updateUI() {
+            const list = document.getElementById('transaction-list');
+            const emptyState = document.getElementById('empty-state');
+            list.innerHTML = '';
+            let income = 0, expense = 0;
+
+            if (transactions.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                // Urutkan berdasarkan tanggal terbaru
+                const sortedTx = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+                sortedTx.forEach((tx) => {
+                    const isInc = tx.type === 'income';
+                    if (isInc) income += tx.amount; else expense += tx.amount;
+                    const row = document.createElement('tr');
+                    row.className = "hover:bg-slate-50 transition-all group";
+                    row.innerHTML = `
+                        <td class="px-6 py-4 text-sm text-slate-500">${tx.date}</td>
+                        <td class="px-6 py-4 font-bold text-slate-800">${tx.desc}</td>
+                        <td class="px-6 py-4 text-center font-bold text-slate-600">${tx.qty || 1}</td>
+                        <td class="px-6 py-4 text-[10px] font-black uppercase">
+                            <span class="${isInc ? 'text-emerald-600 bg-emerald-50 border-emerald-100' : 'text-rose-600 bg-rose-50 border-rose-100'} px-2 py-1 rounded-md border">
+                                ${isInc ? 'MASUK' : 'KELUAR'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right font-black ${isInc ? 'text-emerald-600' : 'text-rose-600'}">${formatIDR(tx.amount)}</td>
+                        <td class="px-6 py-4 text-center">
+                            <div class="flex justify-center gap-3">
+                                <button onclick="openEditModal(${tx.id})" class="text-indigo-400 hover:text-indigo-600 transition-colors" title="Edit">
+                                    <i class="fas fa-pencil-alt"></i>
+                                </button>
+                                <button onclick="deleteTransaction(${tx.id})" class="text-rose-300 hover:text-rose-600 transition-colors" title="Hapus">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+            document.getElementById('total-income').textContent = formatIDR(income);
+            document.getElementById('total-expense').textContent = formatIDR(expense);
+            document.getElementById('total-balance').textContent = formatIDR(income - expense);
+            localStorage.setItem('jun_puyuh_tx', JSON.stringify(transactions));
+        }
+
+        async function fetchFromSheets() {
+            if (!scriptUrl) return;
+            try {
+                showNotification("Menyinkronkan data...");
+                const response = await fetch(scriptUrl);
+                const data = await response.json();
+                
+                if (data && Array.isArray(data)) {
+                    // Petakan data dari Sheets dan beri ID unik
+                    transactions = data.map((item, idx) => ({ 
+                        ...item, 
+                        id: item.id || Date.now() + idx,
+                        qty: parseFloat(item.qty) || 1,
+                        amount: parseFloat(item.amount) || 0
+                    }));
+                    updateUI();
+                    showNotification("Sinkronisasi Berhasil!");
+                }
+            } catch (error) {
+                showNotification("Gagal mengambil data dari Sheets.");
+            }
+        }
+
+        async function syncToSheets() {
+            if (!scriptUrl) { showNotification("Atur link di Settings!"); return; }
+            try {
+                showNotification("Memperbarui Google Sheets...");
+                await fetch(scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(transactions)
+                });
+                showNotification("Berhasil diperbarui!");
+            } catch (e) {
+                showNotification("Gagal Sinkron!");
+            }
+        }
+
+        function addTransaction() {
+            const date = document.getElementById('input-date').value;
+            const desc = document.getElementById('input-desc').value;
+            const qty = parseFloat(document.getElementById('input-qty').value) || 1;
+            const type = document.getElementById('input-type').value;
+            const amount = parseFloat(document.getElementById('input-amount').value);
+
+            if (!date || !desc || isNaN(amount)) { showNotification("Lengkapi formulir!"); return; }
+
+            const newTx = { id: Date.now(), date, desc, qty, type, amount };
+            transactions.push(newTx);
+            
+            document.getElementById('input-desc').value = '';
+            document.getElementById('input-qty').value = '';
+            document.getElementById('input-amount').value = '';
+            
+            updateUI();
+            syncToSheets();
+        }
+
+        // FUNGSI EDIT
+        function openEditModal(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+            
+            document.getElementById('edit-id').value = tx.id;
+            document.getElementById('edit-date').value = tx.date;
+            document.getElementById('edit-desc').value = tx.desc;
+            document.getElementById('edit-qty').value = tx.qty;
+            document.getElementById('edit-type').value = tx.type;
+            document.getElementById('edit-amount').value = tx.amount;
+            
+            document.getElementById('edit-modal').classList.remove('hidden');
+            document.body.classList.add('modal-active');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            document.body.classList.remove('modal-active');
+        }
+
+        function saveEdit() {
+            const id = parseInt(document.getElementById('edit-id').value);
+            const index = transactions.findIndex(t => t.id === id);
+            
+            if (index !== -1) {
+                transactions[index] = {
+                    id: id,
+                    date: document.getElementById('edit-date').value,
+                    desc: document.getElementById('edit-desc').value,
+                    qty: parseFloat(document.getElementById('edit-qty').value) || 1,
+                    type: document.getElementById('edit-type').value,
+                    amount: parseFloat(document.getElementById('edit-amount').value) || 0
+                };
+                updateUI();
+                syncToSheets();
+                closeEditModal();
+                showNotification("Data diperbarui!");
+            }
+        }
+
+        // FUNGSI HAPUS
+        function deleteTransaction(id) { 
+            if (confirm("Hapus transaksi ini secara permanen dari HP dan Google Sheets?")) {
+                transactions = transactions.filter(t => t.id !== id);
+                updateUI();
+                syncToSheets();
+                showNotification("Data dihapus.");
+            }
+        }
+        
+        function clearHistory() { 
+            if (confirm("Reset data di HP? Data di Google Sheets TIDAK akan terhapus kecuali Anda klik simpan baru.")) { 
+                transactions = []; 
+                updateUI(); 
+            } 
+        }
+
+        window.onload = () => {
+            document.getElementById('input-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('sheet-url').value = scriptUrl;
+            if (scriptUrl) fetchFromSheets(); else updateUI();
+        };
+    </script>
+</body>
+</html>
